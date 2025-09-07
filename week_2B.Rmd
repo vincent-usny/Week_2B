@@ -1,0 +1,96 @@
+---
+title: "Week_2B"
+author: "Haoming Chen"
+date: "2025-09-06"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(tidyverse)
+library(ggplot2)
+```
+
+## 1.Load the csv file
+
+This step loads the data and finds out the actual number and proportion
+of male and female.
+
+```{r read_csv}
+df <- read.csv("C:/data/predictions.csv")
+table(df$sex)
+ratio <- round(prop.table(table(df$sex)), 2)
+ratio
+```
+
+## 2. Calculate null error rate and plot
+
+The majority is male. Null accuracy is 0.58 and the null error rate is 0.42.
+I create a bar chart based on that.
+
+```{r plot}
+ratio <- c(female = 0.42, male = 0.58)
+plot <- data.frame(
+  sex = names(ratio),
+  prop = as.numeric(ratio)
+)
+ggplot(data = plot, aes(x = sex, y = prop, fill = sex)) + geom_col() + geom_text(aes(label = prop), vjust = -0.3)
+```
+## 3. Threshold
+
+```{r}
+thres_02 <- ifelse(df$.pred_female > 0.2, 1, 0)
+thres_05 <- ifelse(df$.pred_female > 0.5, 1, 0)
+thres_08 <- ifelse(df$.pred_female > 0.8, 1, 0)
+actual <- ifelse(df$sex == 'female', 1, 0)
+get_metrics <- function(metrics) {
+  TN <- metrics[1,1]
+  FN <- metrics[1,2]
+  FP <- metrics[2,1]
+  TP <- metrics[2,2]
+
+  accuracy <- (TP + TN) / (TP + TN + FP + FN)
+  precision <- TP / (TP + FP)
+  recall <- TP / (TP + FN)
+  f1 <- 2 * (precision * recall) / (precision + recall)
+  return(c(Accuracy = accuracy, Precision = precision, Recall = recall, F1 = f1))
+}
+```
+
+## Table for threshold 0.2
+
+```{r}
+table_02 <- table(predicted = thres_02, Actual = actual)
+me_02 <- get_metrics(table_02)
+```
+
+## Table for threshold 0.5
+
+```{r}
+table_05 <- table(predicted = thres_05, Actual = actual)
+me_05 <- get_metrics(table_05)
+```
+
+## Table for threshold 0.8
+
+```{r}
+table_08 <- table(predicted = thres_08, Actual = actual)
+me_08 <- get_metrics(table_08)
+```
+
+## 4. Summary table for three thresholds
+
+```{r}
+summary <- data.frame(
+  Threshold = c(0.2,0.5,0.8),
+  Accuracy =c(me_02["Accuracy"],me_05["Accuracy"],me_08["Accuracy"]),
+  Precision = c(me_02["Precision"],me_05["Precision"],me_05["Precision"]),
+  Recall = c(me_02["Recall"],me_05["Recall"],me_05["Recall"]),
+  F1 = c(me_02["F1"],me_05["F1"],me_05["F1"])
+)
+show(summary)
+```
+
+## 5. Cases for threshold 0.2 and 0.8
+
+Threshold 0.2 can be used when doing medical examination for possible cancer patients.  A low possibility should be awared because they don't want a real cancer patient miss treating.  threshold 0.8 can be used when only sending luxury products promotes or real estates ads to those who should be affordable to those products, otherwise it would be kind of wasting time and resources.
